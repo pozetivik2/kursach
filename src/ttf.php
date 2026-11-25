@@ -56,11 +56,17 @@ final class Ttf
 
     private function u16(int $p): int
     {
+        if ($p < 0 || $p + 2 > strlen($this->data)) {
+            throw new RuntimeException('Шрифт повреждён: чтение за пределами файла (смещение ' . $p . ').');
+        }
         return unpack('n', substr($this->data, $p, 2))[1];
     }
 
     private function u32(int $p): int
     {
+        if ($p < 0 || $p + 4 > strlen($this->data)) {
+            throw new RuntimeException('Шрифт повреждён: чтение за пределами файла (смещение ' . $p . ').');
+        }
         return unpack('N', substr($this->data, $p, 4))[1];
     }
 

@@ -7,25 +7,57 @@ function pdf_is_absolute_path(string $p): bool
     return $p !== '' && ($p[0] === '/' || $p[0] === '\\' || preg_match('#^[A-Za-z]:[\\\\/]#', $p) === 1);
 }
 
-function pdf_font_bytes(): string
+function pdf_font_candidates(): array
 {
-    $configured = (string) cfg('pdf.font', '');
     $candidates = [];
+    $configured = (string) cfg('pdf.font', '');
     if ($configured !== '') {
         $candidates[] = pdf_is_absolute_path($configured) ? $configured : APP_ROOT . '/' . $configured;
     }
     foreach ((array) cfg('pdf.fonts', []) as $path) {
-        $candidates[] = pdf_is_absolute_path((string) $path) ? $path : APP_ROOT . '/' . $path;
-    }
-    foreach ($candidates as $path) {
-        if (is_string($path) && $path !== '' && is_file($path) && is_readable($path)) {
-            $bytes = file_get_contents($path);
-            if ($bytes !== false && $bytes !== '') {
-                return $bytes;
-            }
+        $path = (string) $path;
+        if ($path !== '') {
+            $candidates[] = pdf_is_absolute_path($path) ? $path : APP_ROOT . '/' . $path;
         }
     }
-    throw new RuntimeException('В папке fonts/ нет TTF-шрифта с кириллицей.');
+    return array_values(array_unique($candidates));
+}
+
+function pdf_font_path(): ?string
+{
+    foreach (pdf_font_candidates() as $path) {
+        if (is_file($path) && is_readable($path)) {
+            return $path;
+        }
+    }
+    return null;
+}
+
+function pdf_font_bytes(): string
+{
+    $path = pdf_font_path();
+    if ($path === null) {
+        throw new RuntimeException('Не найден файл шрифта. Положите fonts/DejaVuSans.ttf. Проверенные пути: '
+            . implode('; ', pdf_font_candidates()));
+    }
+    $bytes = file_get_contents($path);
+    if ($bytes === false || strlen($bytes) < 12) {
+        throw new RuntimeException('Файл шрифта пуст или повреждён: ' . $path);
+    }
+    $sig = substr($bytes, 0, 4);
+    if ($sig === 'OTTO') {
+        throw new RuntimeException('Файл ' . basename($path) . ' — OpenType/CFF. Нужен TrueType (.ttf): DejaVu Sans или Liberation Sans.');
+    }
+    if ($sig === 'wOFF' || $sig === 'wOF2') {
+        throw new RuntimeException('Файл ' . basename($path) . ' — веб-шрифт WOFF. Нужен обычный TrueType (.ttf).');
+    }
+    if ($sig === 'ttcf') {
+        throw new RuntimeException('Файл ' . basename($path) . ' — коллекция шрифтов TTC. Нужен одиночный TrueType (.ttf).');
+    }
+    if ($sig !== "\x00\x01\x00\x00" && $sig !== 'true') {
+        throw new RuntimeException('Файл ' . basename($path) . ' не является TrueType-шрифтом.');
+    }
+    return $bytes;
 }
 
 final class Pdf
@@ -61,6 +93,9 @@ final class Pdf
         $hex = '';
         foreach (preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $ch) {
             $cp = mb_ord($ch, 'UTF-8');
+            if ($cp === false) {
+                continue;
+            }
             $gid = $this->font->gid($cp);
             $this->usedGids[$gid] = true;
             if (!isset($this->gidToUnicode[$gid]) && $cp <= 0xFFFF) {
@@ -74,6 +109,9 @@ final class Pdf
     public function text(float $x, float $y, int $size, string $text, bool $bold = false): void
     {
         $hex = $this->encode($text);
+        if ($hex === '') {
+            return;
+        }
         $ops = 'BT';
         $ops .= $bold ? ' 2 Tr ' . sprintf('%.2F', $size * 0.02) . ' w 0 G' : ' 0 Tr';
         $ops .= ' 0 g';
@@ -114,6 +152,9 @@ final class Pdf
         foreach ($this->gidToUnicode as $gid => $cp) {
             $pairs[] = sprintf('<%04X> <%04X>', $gid, $cp);
         }
+        if ($pairs === []) {
+            $pairs[] = '<0000> <0020>';
+        }
         $blocks = '';
         foreach (array_chunk($pairs, 100) as $chunk) {
             $blocks .= count($chunk) . " beginbfchar\n" . implode("\n", $chunk) . "\nendbfchar\n";
@@ -133,28 +174,29 @@ final class Pdf
         $fontFilter = $compressed !== false ? ' /Filter /FlateDecode' : '';
         $tu = $this->toUnicode();
         $f = $this->font;
-        $bbox = '[' . $f->toPdf($f->bbox[0]) . ' ' . $f->toPdf($f->bbox[1]) . ' ' . $f->toPdf($f->bbox[2]) . ' ' . $f->toPdf($f->bbox[3]) . ']';
+        $bbox = '[' . $f->toPdf($f->bbox[0]) . ' ' . $f->toPdf($f->bbox[1]) . ' '
+            . $f->toPdf($f->bbox[2]) . ' ' . $f->toPdf($f->bbox[3]) . ']';
         $flags = $f->italicAngle !== 0 ? 68 : 4;
         $n = count($this->pages);
-        $kids = implode(' ', array_map(static fn (int $i): string => (10 + 2 * $i) . ' 0 R', range(0, $n - 1)));
+        $kids = implode(' ', array_map(static fn (int $i): string => (8 + 2 * $i) . ' 0 R', range(0, $n - 1)));
+
         $objects = [
             '<< /Type /Catalog /Pages 2 0 R >>',
             "<< /Type /Pages /Kids [{$kids}] /Count {$n} >>",
-            "<< /Type /Font /Subtype /Type0 /BaseFont /{$this->fontName} /Encoding /Identity-H /DescendantFonts [4 0 R] /ToUnicode 8 0 R >>",
-            "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{$this->fontName} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 5 0 R /CIDToGIDMap /Identity /W " . $this->widthArray() . ' >>',
+            "<< /Type /Font /Subtype /Type0 /BaseFont /{$this->fontName} /Encoding /Identity-H /DescendantFonts [4 0 R] /ToUnicode 7 0 R >>",
+            "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{$this->fontName} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 5 0 R /CIDToGIDMap /Identity /DW 1000 /W " . $this->widthArray() . ' >>',
             "<< /Type /FontDescriptor /FontName /{$this->fontName} /Flags {$flags} /FontBBox {$bbox} /ItalicAngle {$f->italicAngle} /Ascent " . $f->toPdf($f->ascent) . ' /Descent ' . $f->toPdf($f->descent) . ' /CapHeight ' . $f->toPdf($f->capHeight) . ' /StemV 80 /FontFile2 6 0 R >>',
             '<< /Length ' . strlen($fontStream) . ' /Length1 ' . strlen($raw) . $fontFilter . " >>\nstream\n" . $fontStream . "\nendstream",
-            '<< /Length 0 >> stream endstream',
             '<< /Length ' . strlen($tu) . " >>\nstream\n" . $tu . "\nendstream",
-            '<< /Length 0 >> stream endstream',
         ];
         foreach ($this->pages as $i => $ops) {
             $stream = implode("\n", $ops);
-            $contentNum = 11 + 2 * $i;
+            $contentNum = 9 + 2 * $i;
             $objects[] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> '
                 . "/Contents {$contentNum} 0 R >>";
             $objects[] = '<< /Length ' . strlen($stream) . " >>\nstream\n" . $stream . "\nendstream";
         }
+
         $out = "%PDF-1.5\n";
         $offsets = [];
         foreach ($objects as $i => $body) {
@@ -182,6 +224,9 @@ function pdf_wrap_line(string $line, Ttf $font, float $maxWidth, int $size): arr
     $current = '';
     $currentW = 0.0;
     foreach (explode(' ', $line) as $word) {
+        if ($word === '') {
+            continue;
+        }
         $wordW = $font->stringWidth($word, $size);
         if ($current !== '' && $currentW + $spaceW + $wordW > $maxWidth) {
             $result[] = $current;
@@ -210,8 +255,13 @@ function pdf_wrap_line(string $line, Ttf $font, float $maxWidth, int $size): arr
             $currentW = $pieceW;
             continue;
         }
-        $current = $current === '' ? $word : $current . ' ' . $word;
-        $currentW = $current === $word ? $wordW : $currentW + $spaceW + $wordW;
+        if ($current === '') {
+            $current = $word;
+            $currentW = $wordW;
+        } else {
+            $current .= ' ' . $word;
+            $currentW += $spaceW + $wordW;
+        }
     }
     $result[] = $current;
     return $result;
@@ -349,7 +399,7 @@ function document_payload(string $type, array $params): array
     $stmt->execute([$type]);
     $template = $stmt->fetch();
     if (!$template) {
-        throw new RuntimeException('Шаблон документа не найден.');
+        throw new RuntimeException('Шаблон «' . $type . '» не найден. Импортируйте sql/schema_and_data.sql.');
     }
     $scalars = ['generated_at' => date('d.m.Y H:i')];
     $rows = [];
