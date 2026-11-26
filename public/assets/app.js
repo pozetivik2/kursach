@@ -221,7 +221,7 @@ function initAutofill() {
     const loginField = document.getElementById('login');
     const passwordField = document.getElementById('password');
     const status = panel.querySelector('[data-hint-status]');
-    if (!loginField || !passwordField || !url) return;
+    if (!loginField || !passwordField) return;
     const buttons = Array.from(panel.querySelectorAll('[data-hint-role]'));
 
     const show = (text, isError) => {
@@ -231,12 +231,36 @@ function initAutofill() {
         if (isError) status.classList.add('is-error');
     };
 
+    const apply = (account, data, btn) => {
+        account.login = data.login;
+        account.password = data.password;
+        loginField.value = data.login;
+        passwordField.value = data.password;
+        [loginField, passwordField].forEach((field) => {
+            field.classList.remove('field-filled');
+            void field.offsetWidth;
+            field.classList.add('field-filled');
+        });
+        const cred = panel.querySelector('[data-hint-cred="' + account.role + '"]');
+        if (cred) cred.textContent = account.label + ' — ' + data.login + '/' + data.password;
+        buttons.forEach((other) => other.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        show('Данные подставлены. Осталось собрать капчу.', false);
+        loginField.focus({ preventScroll: true });
+    };
+
     buttons.forEach((btn) => {
         btn.addEventListener('click', () => {
             const role = btn.getAttribute('data-hint-role');
             const account = accounts.find((item) => item.role === role);
+            if (!account) return;
+            if (account.password) {
+                apply(account, account, btn);
+                return;
+            }
+            if (!url) return;
             buttons.forEach((other) => { other.disabled = true; });
-            show('Выдаётся пароль…', false);
+            show('Проверяется пароль…', false);
             fetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -245,25 +269,10 @@ function initAutofill() {
                 .then((r) => r.json().then((data) => ({ ok: r.ok, data })))
                 .then(({ ok, data }) => {
                     if (!ok || !data.password) {
-                        show(data.error || 'Не удалось выдать пароль.', true);
+                        show(data.error || 'Не удалось получить пароль.', true);
                         return;
                     }
-                    loginField.value = data.login;
-                    passwordField.value = data.password;
-                    [loginField, passwordField].forEach((field) => {
-                        field.classList.remove('field-filled');
-                        void field.offsetWidth;
-                        field.classList.add('field-filled');
-                    });
-                    const cred = panel.querySelector('[data-hint-cred="' + role + '"]');
-                    if (cred && account) {
-                        cred.textContent = account.label + ' — ' + data.login + '/' + data.password;
-                    }
-                    buttons.forEach((other) => other.classList.remove('is-active'));
-                    btn.classList.add('is-active');
-                    show('Пароль выдан и подставлен. Осталось собрать капчу.', false);
-                    loginField.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    loginField.focus({ preventScroll: true });
+                    apply(account, data, btn);
                 })
                 .catch(() => show('Сервер недоступен. Повторите попытку.', true))
                 .finally(() => {

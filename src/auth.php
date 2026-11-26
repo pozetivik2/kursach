@@ -188,17 +188,20 @@ function test_accounts(): array
 {
     try {
         $rows = db()->query(
-            'SELECT id, login, role, is_locked, lock_until FROM users WHERE is_test = 1'
+            'SELECT id, login, role, password_hash, is_locked, lock_until FROM users WHERE is_test = 1'
         )->fetchAll();
         $order = ['admin' => 0, 'operator' => 1, 'user' => 2];
         usort($rows, static fn (array $a, array $b): int => ($order[$a['role']] ?? 9) <=> ($order[$b['role']] ?? 9));
         $accounts = [];
         foreach ($rows as $row) {
             $locked = (int) $row['is_locked'] === 1 && strtotime((string) $row['lock_until']) > time();
+            $expected = demo_password_for((string) $row['role']);
+            $matches = password_verify($expected, (string) $row['password_hash']);
             $accounts[] = [
                 'role' => (string) $row['role'],
                 'label' => role_label((string) $row['role']),
                 'login' => (string) $row['login'],
+                'password' => $matches ? $expected : null,
                 'locked' => $locked,
                 'lock_until' => $locked ? fmt_dt($row['lock_until']) : null,
             ];
@@ -226,12 +229,16 @@ function test_account_issue(string $role): array
         return ['error' => 'Учётная запись заблокирована до ' . fmt_dt($user['lock_until']) . '.',
             'login' => null, 'password' => null];
     }
-    $password = generate_password();
+    $password = demo_password_for($role);
+    if (password_verify($password, (string) $user['password_hash'])) {
+        return ['error' => null, 'login' => (string) $user['login'], 'password' => $password];
+    }
     $before = $user;
     $now = date('Y-m-d H:i:s');
+    $hash = password_hash($password, app_password_algo());
     db()->prepare('UPDATE users SET password_hash = ?, last_password_change = ? WHERE id = ?')
-        ->execute([password_hash($password, app_password_algo()), $now, $user['id']]);
-    $user['password_hash'] = password_hash($password, app_password_algo());
+        ->execute([$hash, $now, $user['id']]);
+    $user['password_hash'] = $hash;
     $user['last_password_change'] = $now;
     log_action('update', 'users', (int) $user['id'], $before, $user);
     return ['error' => null, 'login' => (string) $user['login'], 'password' => $password];

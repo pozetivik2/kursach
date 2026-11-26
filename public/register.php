@@ -49,8 +49,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             db()->prepare(
                 'INSERT INTO users (login, password_hash, role, email, phone, created_at, last_password_change,
-                                    is_locked, lock_until, login_fail_count, code_fail_count, is_test, test_password)
-                 VALUES (?, ?, "user", ?, ?, ?, ?, 0, NULL, 0, 0, 0, NULL)'
+                                    is_locked, lock_until, login_fail_count, code_fail_count, is_test)
+                 VALUES (?, ?, "user", ?, ?, ?, ?, 0, NULL, 0, 0, 0)'
             )->execute([
                 $old['login'],
                 password_hash($password, app_password_algo()),
@@ -81,36 +81,44 @@ if (captcha_tokens() === []) {
 layout_header('Регистрация', 'guest');
 ?>
 <div class="auth-wrap auth-wide">
-    <div class="card auth-card">
+    <div class="auth-card">
         <h1>Регистрация</h1>
         <?php errors_block($errors) ?>
-        <form method="post" action="/register.php">
+        <form method="post" action="/register.php" class="auth-form">
             <?= csrf_field() ?>
-            <div class="form-row">
-                <label for="login">Логин <span class="req">*</span></label>
-                <input type="text" id="login" name="login" required maxlength="64" value="<?= e($old['login']) ?>" autocomplete="username">
+            <div class="auth-col">
+                <div class="form-grid">
+                    <div class="form-row">
+                        <label for="login">Логин <span class="req">*</span></label>
+                        <input type="text" id="login" name="login" required maxlength="64" value="<?= e($old['login']) ?>" autocomplete="username">
+                    </div>
+                    <div class="form-row">
+                        <label for="phone">Телефон</label>
+                        <input type="text" id="phone" name="phone" maxlength="20" value="<?= e($old['phone']) ?>">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <label for="email">Электронная почта <span class="req">*</span></label>
+                    <input type="email" id="email" name="email" required maxlength="254" value="<?= e($old['email']) ?>">
+                </div>
+                <div class="form-grid">
+                    <div class="form-row">
+                        <label for="reg_password">Пароль <span class="req">*</span></label>
+                        <input type="password" id="reg_password" name="password" required autocomplete="new-password">
+                    </div>
+                    <div class="form-row">
+                        <label for="reg_password2">Повторите пароль <span class="req">*</span></label>
+                        <input type="password" id="reg_password2" name="password2" required autocomplete="new-password">
+                    </div>
+                </div>
+                <?php password_rules_html('reg_password', 'reg_password2') ?>
             </div>
-            <div class="form-row">
-                <label for="email">Электронная почта <span class="req">*</span></label>
-                <input type="email" id="email" name="email" required maxlength="254" value="<?= e($old['email']) ?>">
-            </div>
-            <div class="form-row">
-                <label for="phone">Телефон</label>
-                <input type="text" id="phone" name="phone" maxlength="20" value="<?= e($old['phone']) ?>">
-            </div>
-            <div class="form-row">
-                <label for="reg_password">Пароль <span class="req">*</span></label>
-                <input type="password" id="reg_password" name="password" required autocomplete="new-password">
-            </div>
-            <div class="form-row">
-                <label for="reg_password2">Повторите пароль <span class="req">*</span></label>
-                <input type="password" id="reg_password2" name="password2" required autocomplete="new-password">
-            </div>
-            <?php password_rules_html('reg_password', 'reg_password2') ?>
-            <?php captcha_html() ?>
-            <div class="form-actions">
-                <button class="btn" type="submit">Зарегистрироваться</button>
-                <a class="btn-link" href="/login.php">У меня есть учётная запись</a>
+            <div class="auth-col auth-col-side">
+                <?php captcha_html() ?>
+                <div class="form-actions">
+                    <button class="btn" type="submit">Зарегистрироваться</button>
+                    <a class="btn-link" href="/login.php">У меня есть учётная запись</a>
+                </div>
             </div>
         </form>
     </div>

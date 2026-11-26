@@ -79,36 +79,40 @@ $attemptsLeft = max(0, (int) cfg('security.max_attempts', 3) - (int) $user['code
 layout_header('Подтверждение входа', 'guest');
 ?>
 <div class="auth-wrap">
-    <div class="card auth-card">
+    <div class="auth-card">
         <h1>Подтверждение входа</h1>
         <p class="muted">Шаг 2 из 2 для учётной записи <b><?= e($user['login']) ?></b>.</p>
-        <div class="code-box">Код подтверждения: <b><?= e((string) $otp['code']) ?></b></div>
-        <p>Срок действия:
-            <span class="countdown" data-countdown data-expires="<?= (int) $otp['expires'] ?>" data-now="<?= time() ?>"></span>
-        </p>
-        <p class="muted">Осталось попыток ввода: <?= $attemptsLeft ?>.</p>
-        <form method="post" action="/verify.php" data-code-form>
-            <?= csrf_field() ?>
-            <input type="hidden" name="action" value="code">
-            <div class="form-row">
-                <label for="code">Одноразовый код</label>
-                <input class="code-input" type="text" id="code" name="code" required maxlength="6"
-                       inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code">
+        <div class="auth-form auth-form-single">
+            <div class="auth-col">
+                <div class="code-box">Код подтверждения: <b><?= e((string) $otp['code']) ?></b></div>
+                <p class="muted">Срок действия:
+                    <span class="countdown" data-countdown data-expires="<?= (int) $otp['expires'] ?>" data-now="<?= time() ?>"></span>
+                    · осталось попыток: <?= $attemptsLeft ?>
+                </p>
+                <form method="post" action="/verify.php" data-code-form>
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="code">
+                    <div class="form-row">
+                        <label for="code">Одноразовый код</label>
+                        <input class="code-input" type="text" id="code" name="code" required maxlength="6"
+                               inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code">
+                    </div>
+                    <p class="captcha-hint hidden" data-expired-hint>Код истёк. Получите новый.</p>
+                    <div class="form-actions"><button class="btn" type="submit">Войти</button></div>
+                </form>
+                <div class="form-actions">
+                    <form method="post" action="/verify.php" class="inline-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="resend">
+                        <button class="btn btn-secondary" type="submit">Получить новый код</button>
+                    </form>
+                    <form method="post" action="/verify.php" class="inline-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="back">
+                        <button class="btn btn-secondary" type="submit">Назад к вводу пароля</button>
+                    </form>
+                </div>
             </div>
-            <p class="captcha-hint hidden" data-expired-hint>Код истёк. Получите новый.</p>
-            <div class="form-actions"><button class="btn" type="submit">Войти</button></div>
-        </form>
-        <div class="form-actions">
-            <form method="post" action="/verify.php" class="inline-form">
-                <?= csrf_field() ?>
-                <input type="hidden" name="action" value="resend">
-                <button class="btn btn-secondary" type="submit">Получить новый код</button>
-            </form>
-            <form method="post" action="/verify.php" class="inline-form">
-                <?= csrf_field() ?>
-                <input type="hidden" name="action" value="back">
-                <button class="btn btn-secondary" type="submit">Назад к вводу пароля</button>
-            </form>
         </div>
     </div>
 </div>

@@ -240,25 +240,35 @@ function password_policy_errors(string $password): array
     return $errors;
 }
 
-function generate_password(): string
+function demo_password_for(string $role): string
 {
     $upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     $lower = 'abcdefghijkmnopqrstuvwxyz';
     $digits = '23456789';
     $marks = '#$%&*+-=?@';
-    $pick = static fn (string $set): string => $set[random_int(0, strlen($set) - 1)];
-    do {
+    $seed = hash_hmac('sha256', 'gym-demo:' . $role, data_key(), true);
+    for ($round = 0; $round < 64; $round++) {
+        $bytes = hash('sha256', $seed . pack('N', $round), true);
         $chars = [
-            $pick($upper), $pick($lower), $pick($digits), $pick($marks),
-            $pick($lower), $pick($upper), $pick($digits), $pick($lower),
+            $upper[ord($bytes[0]) % strlen($upper)],
+            $lower[ord($bytes[1]) % strlen($lower)],
+            $digits[ord($bytes[2]) % strlen($digits)],
+            $marks[ord($bytes[3]) % strlen($marks)],
+            $lower[ord($bytes[4]) % strlen($lower)],
+            $upper[ord($bytes[5]) % strlen($upper)],
+            $digits[ord($bytes[6]) % strlen($digits)],
+            $lower[ord($bytes[7]) % strlen($lower)],
         ];
-        for ($i = count($chars) - 1; $i > 0; $i--) {
-            $j = random_int(0, $i);
+        for ($i = 7; $i > 0; $i--) {
+            $j = ord($bytes[8 + $i]) % ($i + 1);
             [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
         }
         $password = implode('', $chars);
-    } while (password_policy_errors($password) !== []);
-    return $password;
+        if (password_policy_errors($password) === []) {
+            return $password;
+        }
+    }
+    throw new RuntimeException('Не удалось сформировать пароль тестового доступа.');
 }
 
 function call_procedure(string $sql, array $params = []): array
