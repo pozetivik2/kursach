@@ -28,9 +28,9 @@ return [
     'pdf' => [
         'font' => '',
         'fonts' => [
-            'ttf/DejaVuSans.ttf',
-            'ttf/LiberationSans-Regular.ttf',
-            'ttf/arial.ttf',
+            'fonts/DejaVuSans.ttf',
+            'fonts/LiberationSans-Regular.ttf',
+            'fonts/arial.ttf',
             '/usr/share/fonts/dejavu/DejaVuSans.ttf',
             '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
             '/usr/share/fonts/TTF/DejaVuSans.ttf',
