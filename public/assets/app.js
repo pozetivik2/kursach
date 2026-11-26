@@ -2,23 +2,12 @@
 
 function passwordPolicyResults(value) {
     const chars = Array.from(value);
-    const lower = Array.from(value.toLowerCase());
-    const isDigit = (c) => c >= '0' && c <= '9';
-    const isLetter = (c) => /[a-zа-яё]/u.test(c);
-    let forbidden = false;
-    for (let i = 0; i + 1 < lower.length; i++) {
-        const a = lower[i];
-        const b = lower[i + 1];
-        if (a === b) { forbidden = true; break; }
-        const same = (isDigit(a) && isDigit(b)) || (isLetter(a) && isLetter(b));
-        if (same && Math.abs(b.codePointAt(0) - a.codePointAt(0)) === 1) { forbidden = true; break; }
-    }
     return {
         len: chars.length >= 6,
         dig: /[0-9]/u.test(value),
         low: /[a-zа-яё]/u.test(value),
         up: /[A-ZА-ЯЁ]/u.test(value),
-        seq: chars.length > 0 && !forbidden
+        seq: chars.length > 0 && !/(123|321|abc|cba)/i.test(value)
     };
 }
 
@@ -227,30 +216,62 @@ function initAutofill() {
     if (!panel) return;
     let accounts = [];
     try { accounts = JSON.parse(panel.getAttribute('data-accounts')) || []; } catch (e) { return; }
+    const url = panel.getAttribute('data-hint-url');
+    const csrf = panel.getAttribute('data-csrf');
     const loginField = document.getElementById('login');
     const passwordField = document.getElementById('password');
     const status = panel.querySelector('[data-hint-status]');
-    if (!loginField || !passwordField) return;
+    if (!loginField || !passwordField || !url) return;
     const buttons = Array.from(panel.querySelectorAll('[data-hint-role]'));
+
+    const show = (text, isError) => {
+        if (!status) return;
+        status.textContent = text;
+        status.classList.remove('hidden', 'is-error');
+        if (isError) status.classList.add('is-error');
+    };
+
     buttons.forEach((btn) => {
         btn.addEventListener('click', () => {
-            const account = accounts.find((item) => item.role === btn.getAttribute('data-hint-role'));
-            if (!account || !account.password) return;
-            loginField.value = account.login;
-            passwordField.value = account.password;
-            [loginField, passwordField].forEach((field) => {
-                field.classList.remove('field-filled');
-                void field.offsetWidth;
-                field.classList.add('field-filled');
-            });
-            buttons.forEach((other) => other.classList.remove('is-active'));
-            btn.classList.add('is-active');
-            if (status) {
-                status.textContent = 'Подставлены данные: ' + account.label;
-                status.classList.remove('hidden');
-            }
-            loginField.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            loginField.focus({ preventScroll: true });
+            const role = btn.getAttribute('data-hint-role');
+            const account = accounts.find((item) => item.role === role);
+            buttons.forEach((other) => { other.disabled = true; });
+            show('Выдаётся пароль…', false);
+            fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'role=' + encodeURIComponent(role) + '&csrf=' + encodeURIComponent(csrf)
+            })
+                .then((r) => r.json().then((data) => ({ ok: r.ok, data })))
+                .then(({ ok, data }) => {
+                    if (!ok || !data.password) {
+                        show(data.error || 'Не удалось выдать пароль.', true);
+                        return;
+                    }
+                    loginField.value = data.login;
+                    passwordField.value = data.password;
+                    [loginField, passwordField].forEach((field) => {
+                        field.classList.remove('field-filled');
+                        void field.offsetWidth;
+                        field.classList.add('field-filled');
+                    });
+                    const cred = panel.querySelector('[data-hint-cred="' + role + '"]');
+                    if (cred && account) {
+                        cred.textContent = account.label + ' — ' + data.login + '/' + data.password;
+                    }
+                    buttons.forEach((other) => other.classList.remove('is-active'));
+                    btn.classList.add('is-active');
+                    show('Пароль выдан и подставлен. Осталось собрать капчу.', false);
+                    loginField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    loginField.focus({ preventScroll: true });
+                })
+                .catch(() => show('Сервер недоступен. Повторите попытку.', true))
+                .finally(() => {
+                    buttons.forEach((other) => {
+                        const item = accounts.find((a) => a.role === other.getAttribute('data-hint-role'));
+                        other.disabled = !!(item && item.locked);
+                    });
+                });
         });
     });
 }

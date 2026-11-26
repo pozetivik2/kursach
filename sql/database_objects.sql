@@ -34,9 +34,9 @@ CREATE TRIGGER trg_users_before_delete
 BEFORE DELETE ON users
 FOR EACH ROW
 BEGIN
-    IF OLD.id = @app_user_id THEN
+    IF OLD.role = 'admin' THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Удаление собственной учётной записи запрещено';
+            SET MESSAGE_TEXT = 'Удаление учётной записи администратора не допускается';
     END IF;
 END $$
 
@@ -176,6 +176,7 @@ END $$
 
 DELIMITER ;
 
+-- ALTER TABLE users DROP COLUMN IF EXISTS test_password;
 -- SELECT fn_client_visits_count(1);
 -- SELECT fn_subscription_state(2);
 -- SELECT id, login, fn_is_password_expired(id) FROM users;
@@ -183,8 +184,4 @@ DELIMITER ;
 -- CALL sp_schedule_search('йога', 0, 0, 0, '');
 -- CALL sp_lock_user(3, 60);
 -- UPDATE users SET is_locked = 0, lock_until = NULL, login_fail_count = 0, code_fail_count = 0 WHERE id = 3;
--- INSERT INTO attendance (subscription_id, activity_id, visit_date, check_in_time, status) VALUES (10, 8, '2026-11-24', '11:00:00', 'present');
--- SELECT visits_used FROM subscriptions WHERE id = 10;
--- DELETE FROM attendance WHERE subscription_id = 10 AND visit_date = '2026-11-24';
--- UPDATE subscriptions SET visits_used = 0 WHERE id = 10;
--- DELETE FROM users WHERE login = 'admin';
+-- DELETE FROM users WHERE role = 'admin' LIMIT 1;

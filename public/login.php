@@ -52,38 +52,33 @@ layout_header('Вход', 'guest');
             </div>
         </form>
         <?php if ($accounts !== []): ?>
-            <div class="hint-panel">
+            <div class="hint-panel" data-accounts="<?= e(json_encode($accounts, JSON_UNESCAPED_UNICODE)) ?>"
+                 data-hint-url="/hint.php" data-csrf="<?= e(csrf_token()) ?>">
                 <div class="hint-head"><span class="hint-title">Тестовые данные</span></div>
                 <ul class="hint-list">
                     <?php foreach ($accounts as $account): ?>
                         <li class="hint-item">
                             <span class="hint-dot hint-dot-<?= e($account['role']) ?>"></span>
-                            <span class="hint-cred"><?= e($account['label']) ?> — <?= e($account['login']) ?>/<?= $account['password'] === null ? '••••••' : e($account['password']) ?></span>
+                            <span class="hint-cred" data-hint-cred="<?= e($account['role']) ?>"><?= e($account['label']) ?> — <?= e($account['login']) ?>/••••••</span>
                             <?php if ($account['locked']): ?>
-                                <span class="hint-state">заблокирован до <?= e($account['lock_until']) ?></span>
-                            <?php elseif ($account['password'] === null): ?>
-                                <span class="hint-state">пароль изменён вручную</span>
+                                <span class="hint-state">заблокирована до <?= e($account['lock_until']) ?></span>
                             <?php endif; ?>
                         </li>
                     <?php endforeach; ?>
                 </ul>
+                <p class="muted">Пароль выдаётся по кнопке и сразу подставляется в форму.</p>
+                <p class="hint-issue hidden" data-hint-status></p>
+                <div class="hint-actions">
+                    <?php foreach ($accounts as $account): ?>
+                        <button type="button" class="btn btn-small hint-btn hint-btn-<?= e($account['role']) ?>"
+                                data-hint-role="<?= e($account['role']) ?>"<?= $account['locked'] ? ' disabled' : '' ?>>
+                            <?= e($account['label']) ?>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
             </div>
         <?php endif; ?>
     </div>
 </div>
-<?php if ($accounts !== []): ?>
-    <div class="hint-fab" data-accounts="<?= e(json_encode($accounts, JSON_UNESCAPED_UNICODE)) ?>" aria-label="Автозаполнение">
-        <p class="hint-fab-status hidden" data-hint-status></p>
-        <div class="hint-fab-buttons">
-            <?php foreach ($accounts as $account): ?>
-                <button type="button" class="btn btn-small hint-btn hint-btn-<?= e($account['role']) ?>"
-                        data-hint-role="<?= e($account['role']) ?>"
-                    <?= ($account['password'] === null || $account['locked']) ? 'disabled' : '' ?>>
-                    <?= e($account['label']) ?>
-                </button>
-            <?php endforeach; ?>
-        </div>
-    </div>
-<?php endif; ?>
 <?php
 layout_footer();

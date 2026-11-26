@@ -122,7 +122,7 @@ function auth_attempt(string $login, string $password): array
             return ['user' => null, 'error' => 'Учётная запись заблокирована до ' . fmt_dt($user['lock_until']) . '.'];
         }
     }
-    $hash = $user['password_hash'] ?? password_hash('timing-dummy', PASSWORD_DEFAULT);
+    $hash = $user['password_hash'] ?? password_hash('timing-dummy', app_password_algo());
     $valid = password_verify($password, $hash);
     if (!$user || !$valid) {
         if ($user) {
@@ -188,20 +188,17 @@ function test_accounts(): array
 {
     try {
         $rows = db()->query(
-            'SELECT login, role, password_hash, test_password, is_locked, lock_until FROM users WHERE is_test = 1'
+            'SELECT id, login, role, is_locked, lock_until FROM users WHERE is_test = 1'
         )->fetchAll();
         $order = ['admin' => 0, 'operator' => 1, 'user' => 2];
         usort($rows, static fn (array $a, array $b): int => ($order[$a['role']] ?? 9) <=> ($order[$b['role']] ?? 9));
         $accounts = [];
         foreach ($rows as $row) {
-            $plain = decrypt_field($row['test_password']);
-            $valid = is_string($plain) && $plain !== '' && password_verify($plain, (string) $row['password_hash']);
             $locked = (int) $row['is_locked'] === 1 && strtotime((string) $row['lock_until']) > time();
             $accounts[] = [
                 'role' => (string) $row['role'],
                 'label' => role_label((string) $row['role']),
                 'login' => (string) $row['login'],
-                'password' => $valid ? $plain : null,
                 'locked' => $locked,
                 'lock_until' => $locked ? fmt_dt($row['lock_until']) : null,
             ];
@@ -211,4 +208,31 @@ function test_accounts(): array
         app_log_write('test_accounts: ' . $e->getMessage());
         return [];
     }
+}
+
+function test_account_issue(string $role): array
+{
+    if (!in_array($role, ['admin', 'operator', 'user'], true)) {
+        return ['error' => 'Неизвестная роль.', 'login' => null, 'password' => null];
+    }
+    $stmt = db()->prepare('SELECT * FROM users WHERE is_test = 1 AND role = ?');
+    $stmt->execute([$role]);
+    $user = $stmt->fetch();
+    if (!$user) {
+        return ['error' => 'Учётная запись этой роли не найдена.', 'login' => null, 'password' => null];
+    }
+    auth_normalize_lock($user);
+    if ((int) $user['is_locked'] === 1) {
+        return ['error' => 'Учётная запись заблокирована до ' . fmt_dt($user['lock_until']) . '.',
+            'login' => null, 'password' => null];
+    }
+    $password = generate_password();
+    $before = $user;
+    $now = date('Y-m-d H:i:s');
+    db()->prepare('UPDATE users SET password_hash = ?, last_password_change = ? WHERE id = ?')
+        ->execute([password_hash($password, app_password_algo()), $now, $user['id']]);
+    $user['password_hash'] = password_hash($password, app_password_algo());
+    $user['last_password_change'] = $now;
+    log_action('update', 'users', (int) $user['id'], $before, $user);
+    return ['error' => null, 'login' => (string) $user['login'], 'password' => $password];
 }

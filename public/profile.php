@@ -29,12 +29,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $before = $user;
         $hash = password_hash($new, app_password_algo());
         $now = date('Y-m-d H:i:s');
-        $testPassword = (int) $user['is_test'] === 1 ? encrypt_field($new) : $user['test_password'];
-        db()->prepare('UPDATE users SET password_hash = ?, last_password_change = ?, test_password = ? WHERE id = ?')
-            ->execute([$hash, $now, $testPassword, $user['id']]);
+        db()->prepare('UPDATE users SET password_hash = ?, last_password_change = ? WHERE id = ?')
+            ->execute([$hash, $now, $user['id']]);
         $user['password_hash'] = $hash;
         $user['last_password_change'] = $now;
-        $user['test_password'] = $testPassword;
         log_action('update', 'users', (int) $user['id'], $before, $user);
         session_regenerate_id(true);
         flash_add('success', 'Пароль изменён.');
@@ -44,7 +42,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 layout_header('Профиль');
 ?>
-<h1>Профиль</h1>
 <?php if ($forced): ?>
     <div class="flash flash-error"><span>Срок действия пароля истёк. Доступ к разделам откроется после смены пароля.</span></div>
 <?php endif; ?>

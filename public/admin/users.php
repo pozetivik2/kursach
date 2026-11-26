@@ -71,14 +71,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($editRow) {
                     $hash = $setPassword ? password_hash($password, app_password_algo()) : $editRow['password_hash'];
                     $lastChange = $setPassword ? $now : $editRow['last_password_change'];
-                    $testPassword = ($setPassword && (int) $editRow['is_test'] === 1)
-                        ? encrypt_field($password)
-                        : $editRow['test_password'];
                     db()->prepare(
-                        'UPDATE users SET login = ?, role = ?, email = ?, phone = ?, password_hash = ?,
-                                          last_password_change = ?, test_password = ? WHERE id = ?'
+                        'UPDATE users SET login = ?, role = ?, email = ?, phone = ?, password_hash = ?, last_password_change = ? WHERE id = ?'
                     )->execute([$login, $role, encrypt_field($email), $phone === '' ? null : encrypt_field($phone),
-                        $hash, $lastChange, $testPassword, $id]);
+                        $hash, $lastChange, $id]);
                     $stmt = db()->prepare('SELECT * FROM users WHERE id = ?');
                     $stmt->execute([$id]);
                     log_action('update', 'users', $id, $editRow, $stmt->fetch());
@@ -86,8 +82,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     db()->prepare(
                         'INSERT INTO users (login, password_hash, role, email, phone, created_at, last_password_change,
-                                            is_locked, lock_until, login_fail_count, code_fail_count, is_test, test_password)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, 0, 0, 0, NULL)'
+                                            is_locked, lock_until, login_fail_count, code_fail_count, is_test)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, 0, 0, 0)'
                     )->execute([$login, password_hash($password, app_password_algo()), $role,
                         encrypt_field($email), $phone === '' ? null : encrypt_field($phone), $now, $now]);
                     $newId = (int) db()->lastInsertId();
@@ -125,10 +121,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $target = $stmt->fetch();
         if (!$target) {
             flash_add('error', 'Учётная запись не найдена.');
-        } elseif ($id === (int) $user['id']) {
-            flash_add('error', 'Нельзя удалить собственную учётную запись.');
+        } elseif ($target['role'] === 'admin') {
+            flash_add('error', 'Удаление учётной записи администратора не допускается.');
         } else {
-            db()->prepare('SET @app_user_id = ?')->execute([(int) $user['id']]);
             db()->prepare('DELETE FROM users WHERE id = ?')->execute([$id]);
             log_action('delete', 'users', $id, $target, null);
             flash_add('success', 'Учётная запись удалена.');
@@ -166,7 +161,6 @@ if (!$showForm) {
 
 layout_header('Учётные записи', 'admin');
 ?>
-<h1>Учётные записи</h1>
 <?php if ($showForm): ?>
     <div class="card">
         <h2><?= $editId > 0 ? 'Изменение записи №' . $editId : 'Новая учётная запись' ?></h2>
@@ -218,7 +212,6 @@ layout_header('Учётные записи', 'admin');
         </form>
     </div>
 <?php else: ?>
-    <p><a class="btn" href="/admin/users.php?new=1">Создать учётную запись</a></p>
     <?php
     $fq = get_str('q');
     $frole = get_str('role');
@@ -271,6 +264,7 @@ layout_header('Учётные записи', 'admin');
             <div class="form-actions">
                 <button class="btn" type="submit">Применить</button>
                 <a class="btn-link" href="/admin/users.php">Сбросить</a>
+                <a class="btn" href="/admin/users.php?new=1">Создать учётную запись</a>
             </div>
         </form>
     </div>
@@ -317,7 +311,7 @@ layout_header('Учётные записи', 'admin');
                                         <button class="btn btn-small btn-secondary" type="submit">Заблокировать</button>
                                     </form>
                                 <?php endif; ?>
-                                <?php if ((int) $row['id'] !== (int) $user['id']): ?>
+                                <?php if ($row['role'] !== 'admin'): ?>
                                     <form method="post" action="/admin/users.php" class="inline-form"
                                           data-confirm="Удалить «<?= e($row['login']) ?>»?">
                                         <?= csrf_field() ?>
@@ -325,6 +319,8 @@ layout_header('Учётные записи', 'admin');
                                         <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
                                         <button class="btn btn-small btn-danger" type="submit">Удалить</button>
                                     </form>
+                                <?php else: ?>
+                                    <span class="muted">удаление запрещено</span>
                                 <?php endif; ?>
                             </td>
                         </tr>

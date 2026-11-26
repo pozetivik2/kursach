@@ -2,43 +2,31 @@
 
 declare(strict_types=1);
 
-function app_icon(string $name, string $class = 'ic'): void
+function app_icon(string $name, string $class = 'ms'): void
 {
-    echo '<svg class="' . e($class) . '" aria-hidden="true"><use href="#i-' . e($name) . '"></use></svg>';
-}
-
-function app_icon_sprite(): void
-{
-    ?>
-<svg class="sprite" aria-hidden="true" focusable="false">
-    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
-    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
-    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.6a3 3 0 0 1 0 5.4M17.5 14.7c2.1.7 3.5 2.3 3.5 4.5"/></symbol>
-    <symbol id="i-badge" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M9 6V4h6v2"/><circle cx="12" cy="12" r="2.3"/><path d="M8.6 17.4c.7-1.3 2-1.9 3.4-1.9s2.7.6 3.4 1.9"/></symbol>
-    <symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/></symbol>
-    <symbol id="i-card" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.6 2.6L16 9.4"/></symbol>
-    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
-    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
-    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></symbol>
-    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
-    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4h4"/><path d="M12 8v4.5l3 1.8"/></symbol>
-    <symbol id="i-article" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
-    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 8l-4 4 4 4M6 12h9"/></symbol>
-    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
-    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
-    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.6 15.6L20 20"/></symbol>
-    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M14 6l4 4"/></symbol>
-    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
-    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></symbol>
-    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></symbol>
-    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M2 20h20"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.4 2"/></symbol>
-    <symbol id="i-back" viewBox="0 0 24 24"><path d="M11 6l-6 6 6 6M5 12h14"/></symbol>
-    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></symbol>
-</svg>
-<?php
+    $ligatures = [
+        'grid' => 'dashboard',
+        'calendar' => 'calendar_month',
+        'people' => 'groups',
+        'badge' => 'badge',
+        'dumbbell' => 'fitness_center',
+        'card' => 'credit_card',
+        'check' => 'check_circle',
+        'clock' => 'schedule',
+        'swap' => 'swap_horiz',
+        'doc' => 'description',
+        'person' => 'person',
+        'shield' => 'admin_panel_settings',
+        'history' => 'history',
+        'article' => 'article',
+        'logout' => 'logout',
+        'menu' => 'menu',
+        'close' => 'close',
+        'back' => 'arrow_back',
+        'bolt' => 'bolt',
+    ];
+    $ligature = $ligatures[$name] ?? 'circle';
+    echo '<span class="' . e($class) . '" aria-hidden="true">' . e($ligature) . '</span>';
 }
 
 function app_nav(string $area): array
@@ -100,12 +88,11 @@ function layout_header(string $title, string $area = 'work'): void
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body class="area-<?= e($area) ?>">
-<?php app_icon_sprite(); ?>
 <?php if ($area === 'guest'): ?>
 <div class="auth">
     <aside class="auth-brand">
         <div class="auth-brand-top">
-            <span class="mark"><?php app_icon('bolt', 'ic ic-lg'); ?></span>
+            <span class="mark"><?php app_icon('bolt', 'ms ms-lg'); ?></span>
             <span class="mark-text">Спортзал<small>учёт клиентов и расписания</small></span>
         </div>
         <div class="auth-brand-mid">
@@ -128,7 +115,7 @@ function layout_header(string $title, string $area = 'work'): void
     <div class="scrim" data-rail-close></div>
     <aside class="rail" id="rail">
         <div class="rail-top">
-            <span class="mark"><?php app_icon('bolt', 'ic ic-lg'); ?></span>
+            <span class="mark"><?php app_icon('bolt', 'ms ms-lg'); ?></span>
             <span class="mark-text">Спортзал<small><?= $area === 'admin' ? 'администрирование' : 'рабочая область' ?></small></span>
             <button type="button" class="rail-x" data-rail-close aria-label="Закрыть меню"><?php app_icon('close'); ?></button>
         </div>
@@ -186,11 +173,10 @@ function layout_header(string $title, string $area = 'work'): void
 
 function layout_footer(): void
 {
-    $guest = !current_user() && !in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['index.php'], true);
+    $script = $_SERVER['SCRIPT_NAME'] ?? '';
+    $guest = str_contains($script, '/login.php') || str_contains($script, '/register.php') || str_contains($script, '/verify.php');
     ?>
-<?php if (str_contains($_SERVER['SCRIPT_NAME'] ?? '', '/login.php')
-    || str_contains($_SERVER['SCRIPT_NAME'] ?? '', '/register.php')
-    || str_contains($_SERVER['SCRIPT_NAME'] ?? '', '/verify.php')): ?>
+<?php if ($guest): ?>
         </main>
         <footer class="auth-foot">АИС «Спортзал» · <?= e(date('d.m.Y H:i')) ?></footer>
     </div>

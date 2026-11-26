@@ -55,6 +55,11 @@ function audit_state(?string $encrypted): ?array
     return is_array($data) ? $data : null;
 }
 
+function audit_restore_columns_map(): array
+{
+    return array_flip(['clients', 'trainers', 'activities', 'subscriptions', 'attendance', 'users']);
+}
+
 function audit_restore_columns(string $type): array
 {
     return [
@@ -64,7 +69,7 @@ function audit_restore_columns(string $type): array
         'subscriptions' => ['id', 'number', 'client_id', 'activity_id', 'date_start', 'date_end', 'visits_limit', 'visits_used', 'status'],
         'attendance' => ['id', 'subscription_id', 'activity_id', 'visit_date', 'check_in_time', 'status'],
         'users' => ['id', 'login', 'password_hash', 'role', 'email', 'phone', 'created_at', 'last_password_change',
-            'is_locked', 'lock_until', 'login_fail_count', 'code_fail_count', 'is_test', 'test_password'],
+            'is_locked', 'lock_until', 'login_fail_count', 'code_fail_count', 'is_test'],
     ][$type] ?? [];
 }
 
@@ -73,11 +78,6 @@ function audit_can_restore(array $row): bool
     return in_array($row['entity_type'], array_keys(audit_restore_columns_map()), true)
         && in_array($row['action'], ['update', 'delete'], true)
         && !empty($row['state_before']);
-}
-
-function audit_restore_columns_map(): array
-{
-    return array_flip(['clients', 'trainers', 'activities', 'subscriptions', 'attendance', 'users']);
 }
 
 function audit_restore(array $row): ?string
@@ -96,6 +96,9 @@ function audit_restore(array $row): ?string
     if ($data === []) {
         return 'Состояние «до» не содержит полей сущности.';
     }
+    if ($type === 'users' && ($data['role'] ?? '') === 'admin' && $row['action'] === 'delete') {
+        return 'Восстановление удалённой учётной записи администратора не требуется: такие записи не удаляются.';
+    }
     $pdo = db();
     $pdo->beginTransaction();
     try {
@@ -104,14 +107,14 @@ function audit_restore(array $row): ?string
         $current = $stmt->fetch() ?: null;
 
         $parents = [
-            'activities' => ['trainer_id' => 'trainers', 'Не найден тренер. Сначала восстановите тренера.'],
-            'subscriptions' => ['client_id' => 'clients', 'Не найден клиент. Сначала восстановите клиента.'],
-            'attendance' => ['subscription_id' => 'subscriptions', 'Не найден абонемент. Сначала восстановите абонемент.'],
+            'activities' => ['trainer_id', 'trainers', 'Не найден тренер. Сначала восстановите тренера.'],
+            'subscriptions' => ['client_id', 'clients', 'Не найден клиент. Сначала восстановите клиента.'],
+            'attendance' => ['subscription_id', 'subscriptions', 'Не найден абонемент. Сначала восстановите абонемент.'],
         ];
         if (isset($parents[$type])) {
-            [$field, $message] = $parents[$type];
+            [$field, $table, $message] = $parents[$type];
             if (isset($data[$field])) {
-                $p = $pdo->prepare("SELECT id FROM `{$parents[$type][0]}` WHERE id = ?");
+                $p = $pdo->prepare("SELECT id FROM `{$table}` WHERE id = ?");
                 $p->execute([$data[$field]]);
                 if (!$p->fetch()) {
                     $pdo->rollBack();
@@ -119,15 +122,7 @@ function audit_restore(array $row): ?string
                 }
             }
         }
-        if ($type === 'subscriptions' && isset($data['activity_id'])) {
-            $p = $pdo->prepare('SELECT id FROM activities WHERE id = ?');
-            $p->execute([$data['activity_id']]);
-            if (!$p->fetch()) {
-                $pdo->rollBack();
-                return 'Не найдено занятие. Сначала восстановите занятие.';
-            }
-        }
-        if ($type === 'attendance' && isset($data['activity_id'])) {
+        if (in_array($type, ['subscriptions', 'attendance'], true) && isset($data['activity_id'])) {
             $p = $pdo->prepare('SELECT id FROM activities WHERE id = ?');
             $p->execute([$data['activity_id']]);
             if (!$p->fetch()) {

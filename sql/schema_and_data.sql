@@ -24,7 +24,6 @@ CREATE TABLE users (
     login_fail_count INT NOT NULL DEFAULT 0,
     code_fail_count INT NOT NULL DEFAULT 0,
     is_test TINYINT(1) NOT NULL DEFAULT 0,
-    test_password VARCHAR(512) NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_users_login (login),
     CONSTRAINT chk_users_role CHECK (role IN ('admin', 'operator', 'user')),

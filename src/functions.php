@@ -190,7 +190,10 @@ function decrypt_field(?string $encoded): ?string
 
 function app_password_algo(): string
 {
-    return defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
+    if (!defined('PASSWORD_ARGON2ID')) {
+        throw new RuntimeException('PHP собран без поддержки Argon2id. Установите сборку PHP с libargon2.');
+    }
+    return PASSWORD_ARGON2ID;
 }
 
 function password_rules(): array
@@ -200,23 +203,15 @@ function password_rules(): array
         'dig' => 'Хотя бы одна цифра',
         'low' => 'Хотя бы одна строчная буква',
         'up' => 'Хотя бы одна заглавная буква',
-        'seq' => 'Нет одинаковых соседних символов и идущих подряд букв или цифр (aa, 11, ab, ba, 12, 21, 89)',
+        'seq' => 'Без последовательностей 123, 321, abc, cba',
     ];
 }
 
 function password_has_forbidden_sequence(string $password): bool
 {
-    $chars = preg_split('//u', mb_strtolower($password, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-    $n = count($chars);
-    for ($i = 0; $i + 1 < $n; $i++) {
-        $a = $chars[$i];
-        $b = $chars[$i + 1];
-        if ($a === $b) {
-            return true;
-        }
-        $sameClass = (ctype_digit($a) && ctype_digit($b))
-            || (preg_match('/[a-zа-яё]/u', $a) === 1 && preg_match('/[a-zа-яё]/u', $b) === 1);
-        if ($sameClass && abs(mb_ord($b, 'UTF-8') - mb_ord($a, 'UTF-8')) === 1) {
+    $lower = mb_strtolower($password, 'UTF-8');
+    foreach (['123', '321', 'abc', 'cba'] as $sequence) {
+        if (mb_strpos($lower, $sequence) !== false) {
             return true;
         }
     }
@@ -227,8 +222,7 @@ function password_policy_errors(string $password): array
 {
     $rules = password_rules();
     $errors = [];
-    $chars = preg_split('//u', $password, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-    if (count($chars) < 6) {
+    if (mb_strlen($password) < 6) {
         $errors['len'] = $rules['len'];
     }
     if (preg_match('/[0-9]/u', $password) !== 1) {
@@ -244,6 +238,27 @@ function password_policy_errors(string $password): array
         $errors['seq'] = $rules['seq'];
     }
     return $errors;
+}
+
+function generate_password(): string
+{
+    $upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    $lower = 'abcdefghijkmnopqrstuvwxyz';
+    $digits = '23456789';
+    $marks = '#$%&*+-=?@';
+    $pick = static fn (string $set): string => $set[random_int(0, strlen($set) - 1)];
+    do {
+        $chars = [
+            $pick($upper), $pick($lower), $pick($digits), $pick($marks),
+            $pick($lower), $pick($upper), $pick($digits), $pick($lower),
+        ];
+        for ($i = count($chars) - 1; $i > 0; $i--) {
+            $j = random_int(0, $i);
+            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
+        }
+        $password = implode('', $chars);
+    } while (password_policy_errors($password) !== []);
+    return $password;
 }
 
 function call_procedure(string $sql, array $params = []): array
